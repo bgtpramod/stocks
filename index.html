@@ -67,14 +67,14 @@ footer{margin-top:30px;color:var(--mute);font-size:12.5px;line-height:1.6}
 <body>
 <div class="wrap">
   <h1>Stock Peer Finder</h1>
-  <p class="sub">Kisi bhi Indian stock ka naam type karo — uske <b>sister stocks</b> (same business group) aur <b>peers</b> (same business) dikh jayenge.</p>
+  <p class="sub">Type the name of any Indian stock to see its <b>sister stocks</b> (same business group) and <b>peers</b> (same business).</p>
   <div class="search">
     <input id="q" type="text" placeholder="e.g. Tata Motors, HDFC Bank, Zomato, Dixon…" autocomplete="off" spellcheck="false" aria-label="Search stock">
     <ul id="sug" role="listbox"></ul>
   </div>
-  <div id="out"><div class="empty">Upar search box mein stock ka naam likho.</div></div>
+  <div id="out"><div class="empty">Type a stock name in the search box above.</div></div>
   <footer>
-    Data: <span id="cnt"></span> stocks<span id="upd"></span> (source: <b>stocks.xlsx</b>). Classification NSE-style (Sector → Industry → Sub-Industry) hai, lekin official exchange data nahi hai — chhoti companies ke liye naam se andaza lagaya gaya hai (confidence label dekho). Sister stocks = same promoter / business group (manually mapped, sirf jaane-maane groups). Market cap ₹ Crore mein, source file ke hisaab se. Copy button NSE symbol copy karta hai (TradingCharts ke search box mein paste karo); jinka NSE symbol nahi mila (zyada-tar chhote / BSE-only stocks) unka naam copy hota hai. Investment advice nahi hai.
+    Data: <span id="cnt"></span> stocks<span id="upd"></span> (source: <b>stocks.xlsx</b>). Classification is NSE-style (Sector → Industry → Sub-Industry), but it is not official exchange data — for smaller companies it is estimated from the company name (see the confidence label). Sister stocks = same promoter / business group (manually mapped, well-known groups only). Market cap is in ₹ Crore, as per the source file. The copy button copies the NSE symbol (paste it into the TradingCharts search box); where no NSE symbol was found (mostly small / BSE-only stocks), the company name is copied instead. Not investment advice.
   </footer>
 </div>
 <div id="toast"></div>
@@ -82,7 +82,7 @@ footer{margin-top:30px;color:var(--mute);font-size:12.5px;line-height:1.6}
 <script>
 let D=[],GROUPS=[],G_OF={},ALIAS=[];
 const CONF=['High','Medium','Low'];
-const XLSX_FILE='stocks.xlsx';   // GitHub repo mein yahi file replace karni hai
+const XLSX_FILE='stocks.xlsx';   // Replace this file in the GitHub repo to update the data
 const normH=h=>String(h||'').toLowerCase().replace(/[^a-z]/g,'');
 function col(row,...keys){for(const k of keys){for(const h in row){if(normH(h).startsWith(k))return row[h]}}return ''}
 function buildData(wb){
@@ -121,7 +121,7 @@ function buildData(wb){
 }
 async function loadData(){
   const out=document.getElementById('out');
-  out.innerHTML='<div class="empty">Excel se data load ho raha hai…</div>';
+  out.innerHTML='<div class="empty">Loading data from Excel…</div>';
   try{
     const res=await fetch(XLSX_FILE+'?v='+Date.now(),{cache:'no-store'});
     if(!res.ok)throw new Error('HTTP '+res.status);
@@ -129,13 +129,13 @@ async function loadData(){
     const wb=XLSX.read(await res.arrayBuffer(),{type:'array'});
     buildData(wb);
     if(lm)document.getElementById('upd').textContent=' · Excel updated: '+new Date(lm).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
-    out.innerHTML='<div class="empty">Upar search box mein stock ka naam likho.</div>';
+    out.innerHTML='<div class="empty">Type a stock name in the search box above.</div>';
     fromHash();
   }catch(e){
     out.innerHTML='';const c=el('div','card');
-    c.append(el('div',null,'Excel file ('+XLSX_FILE+') load nahi hui: '+e.message+'. Neeche se file khud choose karke dekh sakte ho:'));
+    c.append(el('div',null,'Excel file ('+XLSX_FILE+') could not be loaded: '+e.message+'. You can choose the file yourself below:'));
     const f=el('input');f.type='file';f.accept='.xlsx,.xls';f.style.marginTop='10px';
-    f.onchange=async()=>{const wb=XLSX.read(await f.files[0].arrayBuffer(),{type:'array'});buildData(wb);out.innerHTML='<div class="empty">Upar search box mein stock ka naam likho.</div>';fromHash()};
+    f.onchange=async()=>{const wb=XLSX.read(await f.files[0].arrayBuffer(),{type:'array'});buildData(wb);out.innerHTML='<div class="empty">Type a stock name in the search box above.</div>';fromHash()};
     c.append(f);out.append(c);
   }
 }
@@ -188,8 +188,8 @@ async function copyText(txt){
 let toastT;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1600)}
 function copyBtn(s){
   const has=!!s.sym;const b=el('button','cp'+(has?'':' nm'),has?'⧉ '+s.sym:'⧉ Name');
-  b.title=has?'NSE symbol copy karo — TradingCharts search mein paste karo':'Symbol nahi mila — company ka naam copy hoga';
-  b.onclick=async e=>{e.preventDefault();e.stopPropagation();const v=has?s.sym:s.n;if(await copyText(v)){b.classList.add('ok');toast('Copied: '+v);setTimeout(()=>b.classList.remove('ok'),1200)}else toast('Copy nahi hua — manually select karo')};
+  b.title=has?'Copy NSE symbol — paste it into TradingCharts search':'Symbol not found — company name will be copied';
+  b.onclick=async e=>{e.preventDefault();e.stopPropagation();const v=has?s.sym:s.n;if(await copyText(v)){b.classList.add('ok');toast('Copied: '+v);setTimeout(()=>b.classList.remove('ok'),1200)}else toast('Copy failed — please select it manually')};
   return b}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function link(s){const a=el('a','st',s.n);a.href='#'+encodeURIComponent(s.n);return a}
@@ -200,7 +200,7 @@ function table(list,base,opts={}){
   const maxMc=Math.max(base.mc,...list.map(x=>x.mc))||1;
   function draw(){
     wrap.innerHTML='';
-    if(!list.length){wrap.append(el('div','small','Koi stock nahi mila.'));return}
+    if(!list.length){wrap.append(el('div','small','No stocks found.'));return}
     const arr=[...list].sort(sortKey==='near'?(a,b)=>Math.abs(Math.log((a.mc+1)/(base.mc+1)))-Math.abs(Math.log((b.mc+1)/(base.mc+1))):byMc);
     const t=el('table'),th=el('thead'),hr=el('tr');
     const cols=[['#',''],['Company',''],['Copy',''],['Market Cap','num'],['Size vs selected','num hide-sm'],[opts.col3||'Sub-Industry','hide-sm']];
@@ -212,16 +212,16 @@ function table(list,base,opts={}){
       const c=el('td');c.append(link(s));const p=confPill(s);if(p){c.append(' ',p)}
       const bar=el('div','bar');const bi=el('i');bi.style.width=Math.max(2,100*s.mc/maxMc)+'%';bar.append(bi);c.append(bar);tr.append(c);const cc=el('td');cc.append(copyBtn(s));tr.append(cc);
       tr.append(el('td','num',fmt(s.mc)));
-      const r=s.mc/(base.mc||1);tr.append(el('td','num hide-sm small',r>=1?r.toFixed(1)+'× bada':(1/r).toFixed(1)+'× chhota'));
+      const r=s.mc/(base.mc||1);tr.append(el('td','num hide-sm small',r>=1?r.toFixed(1)+'× bigger':(1/r).toFixed(1)+'× smaller'));
       tr.append(el('td','hide-sm small',opts.col3fn?opts.col3fn(s):s.sub));
       tb.append(tr)});
     t.append(tb);
     const bar2=el('div','chips');const ca=el('button','cp cpall','⧉ Copy all symbols ('+arr.filter(x=>x.sym).length+')');
-    ca.title='Is list ke saare NSE symbols comma se copy honge (jinke symbol nahi mile woh skip honge)';
-    ca.onclick=async()=>{const v=arr.filter(x=>x.sym).map(x=>x.sym).join(',');if(!v){toast('Is list mein koi symbol nahi');return}if(await copyText(v))toast('Copied '+v.split(',').length+' symbols')};
+    ca.title='Copies all NSE symbols in this list, comma-separated (stocks without a symbol are skipped)';
+    ca.onclick=async()=>{const v=arr.filter(x=>x.sym).map(x=>x.sym).join(',');if(!v){toast('No symbols in this list');return}if(await copyText(v))toast('Copied '+v.split(',').length+' symbols')};
     if(arr.some(x=>x.sym)){bar2.append(ca);wrap.append(bar2)}
     wrap.append(t);
-    if(arr.length>limit){const b=el('button','more',showAll?'Kam dikhao':`Sab ${arr.length} dikhao`);b.onclick=()=>{showAll=!showAll;draw()};wrap.append(b)}
+    if(arr.length>limit){const b=el('button','more',showAll?'Show less':`Show all ${arr.length}`);b.onclick=()=>{showAll=!showAll;draw()};wrap.append(b)}
   }
   wrap.setSort=k=>{sortKey=k;draw()};draw();return wrap;
 }
@@ -239,26 +239,26 @@ function show(s){
   // sister
   const gids=G_OF[s.i]||[];
   const sc=section('Sister Stocks',el('span','pill sis','same group'),gids.length?'Same promoter / business group':'');
-  if(!gids.length){sc.append(el('div','small','Is stock ka koi listed sister company hamari group list mein nahi hai (ya ye standalone company hai).'))}
+  if(!gids.length){sc.append(el('div','small','This stock has no listed sister company in our group list (or it is a standalone company).'))}
   else gids.forEach(gi=>{const [g,ids]=GROUPS[gi];const sib=ids.filter(x=>x!==s.i).map(x=>D[x]);
-    const h=el('div','small');h.append('Group: ',el('span','groupname',g),` — ${sib.length} aur listed companies`);sc.append(h);
+    const h=el('div','small');h.append('Group: ',el('span','groupname',g),` — ${sib.length} more listed companies`);sc.append(h);
     sc.append(table(sib,s,{limit:20,col3:'Sector / Sub-Industry',col3fn:x=>x.sec+' · '+x.sub}))});
   out.append(sc);
 
   // direct peers
   const peers=D.filter(x=>x.sub===s.sub&&x.i!==s.i&&s.sub!=='Unclassified (verify manually)');
-  const pc=section('Direct Peers',el('span','pill peer',s.sub),`${peers.length} stocks same sub-industry mein`);
+  const pc=section('Direct Peers',el('span','pill peer',s.sub),`${peers.length} stocks in the same sub-industry`);
   const sortBox=el('div','chips');const tb=table(peers,s,{limit:15,col3:'Theme Tags',col3fn:x=>x.tags.join(', ')});
-  [['mc','Market cap se'],['near','Size mein closest']].forEach(([k,l],j)=>{const b=el('button','chip'+(j===0?' on':''),l);b.onclick=()=>{sortBox.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));b.classList.add('on');tb.setSort(k)};sortBox.append(b)});
+  [['mc','By market cap'],['near','Closest in size']].forEach(([k,l],j)=>{const b=el('button','chip'+(j===0?' on':''),l);b.onclick=()=>{sortBox.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));b.classList.add('on');tb.setSort(k)};sortBox.append(b)});
   if(peers.length>1)pc.append(sortBox);pc.append(tb);out.append(pc);
 
   // industry peers
   const ip=D.filter(x=>x.ind===s.ind&&x.sub!==s.sub&&x.i!==s.i);
-  if(ip.length){const c=section('Broader Industry Peers',el('span','pill peer',s.ind),'Same industry, alag sub-industry');c.append(table(ip,s,{limit:10}));out.append(c)}
+  if(ip.length){const c=section('Broader Industry Peers',el('span','pill peer',s.ind),'Same industry, different sub-industry');c.append(table(ip,s,{limit:10}));out.append(c)}
 
   // theme peers
   const th=themesOf(s);
-  if(th.length){const c=section('Same Theme Stocks',null,'Theme chuno');const chips=el('div','chips');const box=el('div');
+  if(th.length){const c=section('Same Theme Stocks',null,'Pick a theme');const chips=el('div','chips');const box=el('div');
     const pickT=(t,b)=>{chips.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');box.innerHTML='';
       const list=D.filter(x=>x.i!==s.i&&themesOf(x).includes(t));box.append(el('div','small',list.length+' stocks with theme "'+t+'"'));box.append(table(list,s,{limit:15,col3:'Sub-Industry'}))};
     th.forEach((t,j)=>{const b=el('button','chip',t);b.onclick=()=>pickT(t,b);chips.append(b);if(j===0)setTimeout(()=>pickT(t,b))});
